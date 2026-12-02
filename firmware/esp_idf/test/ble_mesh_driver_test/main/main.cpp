@@ -6,7 +6,7 @@
 static const char* TAG = "main";
 
 // Uncomment to build the sender. Comment out to build the RELAY.
-// #define SENDER
+#define SENDER
 
 extern "C" void app_main(void)
 {
@@ -19,7 +19,7 @@ extern "C" void app_main(void)
         return;
     }
 
-    std::vector<uint8_t> payload(600);
+    std::vector<uint8_t> payload(1600);
     for (size_t k = 4; k < payload.size(); k++) {
         payload[k] = k & 0xFF;
     }
@@ -29,7 +29,9 @@ extern "C" void app_main(void)
         uint32_to_buf(counter, payload.data());
 
         driver.stop_advertising();
-        vTaskDelay(10);
+        while (driver.is_advertising()) {
+            vTaskDelay(1);
+        }
         ret = driver.set_adv_payload(payload);
         vTaskDelay(10);
         driver.start_advertising(false);

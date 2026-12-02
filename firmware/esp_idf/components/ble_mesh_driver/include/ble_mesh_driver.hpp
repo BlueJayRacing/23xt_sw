@@ -21,6 +21,7 @@
 #include "string.h"
 #include <vector>
 #include <string>
+#include <atomic>
 
 #define SCAN_Q_LEN 5
 #define RECENT_ID_LEN 5
@@ -31,7 +32,7 @@
 void uint32_to_buf(uint32_t num, uint8_t * buf);
 uint32_t buf_to_uint32(uint8_t * buf);
 
-static void scan_cb(esp_gap_ble_cb_t event, esp_ble_gap_cb_param_t *param);
+static void scan_cb(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param_t *param);
 
 class BLEMeshDriver {
     public:
@@ -46,12 +47,20 @@ class BLEMeshDriver {
         esp_err_t handle_scan_response(esp_ble_gap_ext_adv_report_t report);
         esp_err_t stop_advertising();
 
+        bool is_advertising() const { return advertising.load(); }
+        bool is_scanning() const { return scanning.load(); }
+
+        // lets scan_cb write advertising/scanning flags
+        friend void scan_cb(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param_t *param);
+
     private:
         std::vector<uint8_t> collected_bytes;
         esp_bd_addr_t collected_board_addr;
         uint8_t collected_setID;
 
         bool packet_processing;
+        std::atomic<bool> advertising{false};
+        std::atomic<bool> scanning{false};
 
         esp_ble_adv_params_t adv_params;
         uint32_t packet_num;

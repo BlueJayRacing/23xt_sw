@@ -53,20 +53,35 @@ static void scan_cb(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param_t *param)
                 ESP_LOGE(TAG, "Extended scan start failed, status = %x", param->ext_scan_start.status);
             } else {
                 // ESP_LOGI(TAG, "Extended scan started successfully");
+                instance->scanning.store(true);
             }
             break;
 
         case ESP_GAP_BLE_ADV_TERMINATED_EVT:
             // ESP_LOGI(TAG, "Advertising stopped");
             esp_ble_gap_start_ext_scan(0x0, 0x0);
+            instance->advertising.store(false);
             break;
             
         case ESP_GAP_BLE_EXT_SCAN_STOP_COMPLETE_EVT:
             // ESP_LOGI(TAG, "Extended scan stopped");
+            instance->scanning.store(false);
             break;
         
         case ESP_GAP_BLE_SET_EXT_SCAN_PARAMS_COMPLETE_EVT:
             esp_ble_gap_start_ext_scan(0x0, 0x0);
+            break;
+            
+        case ESP_GAP_BLE_EXT_ADV_START_COMPLETE_EVT:
+            if (param->ext_adv_start.status == ESP_BT_STATUS_SUCCESS) {
+                instance->advertising.store(true);
+            } else {
+                ESP_LOGE(TAG, "Extended adv start failed, status = %x", param->ext_adv_start.status);
+            }
+            break;
+
+        case ESP_GAP_BLE_EXT_ADV_STOP_COMPLETE_EVT:
+            instance->advertising.store(false);
             break;
 
         default:
@@ -170,6 +185,7 @@ esp_err_t BLEMeshDriver::handle_scan_response(esp_ble_gap_ext_adv_report_t repor
         uint8_t len = 0;
         char * name = (char *) esp_ble_resolve_adv_data_by_type(collected_bytes.data(), collected_bytes.size(), ESP_BLE_AD_TYPE_NAME_CMPL, &len);
         ESP_LOGI(TAG, "Device Found %d %u %u", len, joined.size(), collected_bytes.size());
+        ESP_LOG_BUFFER_HEX(TAG, joined.data(), joined.size());
         if (len != 0) ESP_LOGI(TAG, "Name: %s", name);
         ESP_LOGI(TAG, "Address: %02x:%02x:%02x:%02x:%02x:%02x",
                 report.addr[0], report.addr[1], report.addr[2],
