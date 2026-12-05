@@ -24,7 +24,8 @@ int SpiWsgRecv::recv(std::array<wsg_data_t, MESSAGES_PER_DATA_SEND> * msg_buf, b
 
         std::array<uint8_t, MAX_MESSAGE_LEN> send_buf = {0};
         if (next_iter_sync) {
-            send_buf[0] = 0x88;        } else {
+            send_buf[0] = 0x88;
+        } else {
             send_buf[0] = 0x15;
         }
 

@@ -42,15 +42,10 @@ int32_t AD717X::init(ad717x_init_param_t& t_init_param, SPIClass* t_spi_host, in
     uint8_t setup_i;
     uint8_t ch_index;
 
-    Serial.println("doing it");
-    // return -10;
-
     ret = initRegs(t_init_param.active_device);
     if (ret < 0) {
         return ret;
     }
-
-    Serial.println("init regs");
 
     spi_host_ = t_spi_host;
     cs_pin_   = t_cs_pin;
@@ -62,8 +57,6 @@ int32_t AD717X::init(ad717x_init_param_t& t_init_param, SPIClass* t_spi_host, in
     ret = reset();
     if (ret < 0)
         return ret;
-
-    Serial.println("passed reset");
 
     // Initialize ADC mode register.
     ret = writeRegister(AD717X_ADCMODE_REG);
@@ -79,8 +72,6 @@ int32_t AD717X::init(ad717x_init_param_t& t_init_param, SPIClass* t_spi_host, in
     ret = updateCRCSetting();
     if (ret < 0)
         return ret;
-
-    Serial.println("updated crc");
 
     // Initialize registers AD717X_GPIOCON_REG through AD717X_OFFSET0_REG
     p_reg = getReg(AD717X_GPIOCON_REG);
@@ -98,8 +89,6 @@ int32_t AD717X::init(ad717x_init_param_t& t_init_param, SPIClass* t_spi_host, in
             return ret;
         p_reg++;
     }
-
-    Serial.println("finished unknoqn");
 
     // Read ID register to identify the part
     ret = readRegister(AD717X_ID_REG);
@@ -134,20 +123,14 @@ int32_t AD717X::init(ad717x_init_param_t& t_init_param, SPIClass* t_spi_host, in
             return ret;
     }
 
-    Serial.println("setup");
-
     // Set Conversion Mode
     ret = setADCMode(t_init_param.mode);
     if (ret < 0)
         return ret;
-
-    Serial.println("adc mode");
     
     ret = readStatusRegOnData(t_init_param.stat_on_read_en);
     if (ret < 0)
         return ret;
-
-    Serial.println("status reg on");
 
     // Connect Analog Inputs, Assign Setup, Disable all channels
     for (ch_index = 0; ch_index < t_init_param.chan_map.size(); ch_index++) {
@@ -761,6 +744,8 @@ int32_t AD717X::enableBuffers(bool t_inbuf_en, bool t_refbuf_en, uint8_t t_setup
     setup_reg = getReg(AD717X_SETUPCON0_REG + t_setup_id);
     if (!setup_reg)
         return -EINVAL;
+
+    setup_reg->value &= ~AD717X_SETUP_CONF_REG_BURNOUT_EN;
 
     if (t_inbuf_en)
         /* Enable input buffer for the chosen set up */
