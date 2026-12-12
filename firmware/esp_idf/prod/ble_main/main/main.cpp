@@ -27,8 +27,8 @@ static spi_device_handle_t spi_dev_;
 static const char * TAG = "ble_mesh_driver";
 
 BoardRole detect_board_role() {
-    return BoardRole::RECEIVER;
-    //return BoardRole::ADVERTISER;
+    //return BoardRole::RECEIVER;
+    return BoardRole::ADVERTISER;
     gpio_config_t io_conf = {
         .pin_bit_mask = (1ULL << ROLE_PIN),        // Select role GPIO
         .mode = GPIO_MODE_INPUT,                   // Read voltage from this pin
@@ -98,6 +98,8 @@ void spi_send_loop(BLEMeshDriver& driver)
     while (1) {
 
         size_t received_bytes = driver.receive_packet(buf, sizeof(buf));
+        ESP_LOGI(TAG, "Network received packet: %lu", (unsigned long)buf_to_uint32(buf));
+        ESP_LOG_BUFFER_HEX(TAG, buf, received_bytes);
 
         // Wait until slave says it is ready
         while (gpio_get_level(HANDSHAKE_PIN) == 0) {
@@ -218,13 +220,35 @@ void spi_read_loop(BLEMeshDriver& driver)
         ESP_ERROR_CHECK(spi_slave_get_trans_result(SPI2_HOST, &result, portMAX_DELAY));
         ESP_LOGI(TAG, "GOT TRANS RESULT");
 
+        //debugging   
+        
+
         gpio_set_level(HANDSHAKE_PIN, 0);
-        uint8_t * data = (uint8_t *) result->rx_buffer;
+        //uint8_t * data = (uint8_t *) result->rx_buffer;
+        //int received_bytes = result->trans_len / 8;
+
+        //ESP_LOGI(TAG, "got data with man id of %d %d, %d, %d", data[0], data[1], data[2], data[3]);
+        //ESP_LOG_BUFFER_HEX(TAG, data, received_bytes);
+        uint8_t* data = (uint8_t*) result->rx_buffer;
         int received_bytes = result->trans_len / 8;
 
+        ESP_LOGI(TAG, "Received bits: %u", (unsigned)result->trans_len);
+        ESP_LOGI(TAG, "Received bytes: %d", received_bytes);
 
-        ESP_LOGI(TAG, "got data with man id of %d %d, %d, %d", data[0], data[1], data[2], data[3]);
         ESP_LOG_BUFFER_HEX(TAG, data, received_bytes);
+
+        if (received_bytes >= 4) {
+
+            ESP_LOGI(TAG, "Packet ID: %lu",
+                    (unsigned long)buf_to_uint32(data));
+
+            if (received_bytes > 4) {
+                ESP_LOGI(TAG, "Received message: %.*s",
+                        received_bytes - 4,
+                        (char *)(data + 4));
+            }
+        }
+
 
         // Print text after the first 4 bytes
         if (received_bytes > 4) {
@@ -236,6 +260,7 @@ void spi_read_loop(BLEMeshDriver& driver)
         // uncomment later
 
          if (received_bytes >= 4 && received_bytes <= 231) {
+
             ESP_LOGI(TAG, "SPI received packet: %lu", (unsigned long)buf_to_uint32(data));
 
             payload.assign(data, data + received_bytes);

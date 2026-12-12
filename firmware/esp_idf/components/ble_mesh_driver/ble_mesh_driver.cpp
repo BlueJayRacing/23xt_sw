@@ -134,6 +134,7 @@ esp_err_t BLEMeshDriver::handle_scan_response(esp_ble_gap_ext_adv_report_t repor
 
             // vTaskDelay(10);
 
+            /*
             if (construct_payload(man_data + 2, len_man_data - 2, payload)) {
                 // payload.resize(10);
                 // std::vector<uint8_t> testpld = {1, 2, 3, 4, 5, 6, 7};
@@ -142,10 +143,20 @@ esp_err_t BLEMeshDriver::handle_scan_response(esp_ble_gap_ext_adv_report_t repor
                     ESP_LOGE(TAG, "Failed to set payload");
                     return ret;
                 }
-            }
 
+                
+            } else {
+                return ESP_OK;
+            }*/
+            if (!construct_payload(man_data + 2, len_man_data - 2, payload)) {
+                return ESP_OK;
+            }
+            
             //Eric CODE=========================================================
             if (received_packets != nullptr) {
+                ESP_LOGI(TAG, "Payload size: %zu", payload.size());
+                ESP_LOGI(TAG, "Payload pointer: %p", (void*)payload.data());
+
                 size_t stored = xMessageBufferSend(
                     received_packets,
                     payload.data(),
