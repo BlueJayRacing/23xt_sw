@@ -1,0 +1,20 @@
+{
+	"folders": [
+		{
+			"name": "ble_main",
+			"path": ".."
+		}
+	],
+	"settings": {
+		"idf.currentSetup": "C:\\Users\\erich\\esp\\v5.5.2\\esp-idf",
+		"idf.flashType": "UART",
+		"idf.port": "COM3",
+		"idf.openOcdConfigs": [
+			"board/esp32c6-builtin.cfg"
+		],
+		"idf.customExtraVars": {
+			"OPENOCD_USB_ADAPTER_LOCATION": "2-1",
+			"IDF_TARGET": "esp32c6"
+		}
+	}
+}

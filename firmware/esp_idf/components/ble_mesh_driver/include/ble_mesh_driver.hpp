@@ -10,6 +10,8 @@
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
+#include "freertos/message_buffer.h"
+
 
 #include "nvs_flash.h"
 #include "esp_wifi.h"
@@ -46,6 +48,9 @@ class BLEMeshDriver {
         esp_err_t handle_scan_response(esp_ble_gap_ext_adv_report_t report);
         esp_err_t stop_advertising();
 
+        esp_err_t start_receiver();
+        size_t receive_packet(uint8_t* destination, size_t capacity);
+
     private:
         std::vector<uint8_t> final_payload;
         bool packet_processing;
@@ -58,6 +63,8 @@ class BLEMeshDriver {
         esp_err_t init_ext_advertising();
         bool construct_payload(uint8_t * recv_payload, size_t len, std::vector<uint8_t>& payload_out);
         bool validate_packet_id(uint8_t * recv_payload);
+
+        MessageBufferHandle_t received_packets = nullptr;
 };
 
 static BLEMeshDriver * instance;

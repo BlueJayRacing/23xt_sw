@@ -2,6 +2,7 @@
 #include <vector>
 #include <cstring>
 
+
 #ifndef ESP_BLE_GAP_ADV_ITVL_MS
 #define ESP_BLE_GAP_ADV_ITVL_MS(t) ((uint16_t)((t) * 1000 / 625))
 #endif
@@ -49,7 +50,7 @@ static void scan_cb(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param_t *param)
             if (param->ext_scan_start.status != ESP_BT_STATUS_SUCCESS) {
                 ESP_LOGE(TAG, "Extended scan start failed, status = %x", param->ext_scan_start.status);
             } else {
-                // ESP_LOGI(TAG, "Extended scan started successfully");
+                ESP_LOGI(TAG, "Extended scan started successfully");
             }
             break;
 
@@ -91,6 +92,7 @@ BLEMeshDriver::~BLEMeshDriver() {
 bool BLEMeshDriver::construct_payload(uint8_t * recv_payload, size_t len, std::vector<uint8_t>& payload_out) {
     if (!packet_processing) {
         uint32_t num = buf_to_uint32(recv_payload);
+        ESP_LOGI(TAG, "Incoming packet: %lu, Previous packet: %lu", (unsigned long)num, (unsigned long)packet_num);
 
         if (num >= packet_num) {
             payload_out.clear();
@@ -141,6 +143,27 @@ esp_err_t BLEMeshDriver::handle_scan_response(esp_ble_gap_ext_adv_report_t repor
                     return ret;
                 }
             }
+
+            //Eric CODE=========================================================
+            if (received_packets != nullptr) {
+                size_t stored = xMessageBufferSend(
+                    received_packets,
+                    payload.data(),
+                    payload.size(),
+                    0
+                );
+
+                if (stored != payload.size()) {
+                    ESP_LOGW(TAG, "Receive buffer full, dropped packet");
+                }
+                else{
+                    packet_num = buf_to_uint32(payload.data());
+                    ESP_LOGI(TAG, "Accepted packet: %lu", (unsigned long)packet_num);
+                }
+
+                return ESP_OK;
+            }//====================================
+
 
             ESP_ERROR_CHECK(esp_ble_gap_stop_ext_scan());
             // vTaskDelay(10);
@@ -244,6 +267,7 @@ esp_err_t BLEMeshDriver::init_ext_advertising() {
 
     ret = esp_bt_controller_mem_release(ESP_BT_MODE_CLASSIC_BT);
     esp_bt_controller_config_t bt_cfg = BT_CONTROLLER_INIT_CONFIG_DEFAULT();
+    bt_cfg.cca_drop_mode = 0;
     ESP_ERROR_CHECK(esp_bt_controller_init(&bt_cfg));
     ESP_ERROR_CHECK(esp_bt_controller_enable(ESP_BT_MODE_BLE));
 
@@ -253,7 +277,8 @@ esp_err_t BLEMeshDriver::init_ext_advertising() {
 
     esp_ble_gap_register_callback(scan_cb);
 
-    esp_ble_gap_ext_adv_params_t ext_adv_params = {0};
+    esp_ble_gap_ext_adv_params_t ext_adv_params;
+    memset(&ext_adv_params, 0, sizeof(ext_adv_params));
     ext_adv_params.type = ESP_BLE_GAP_SET_EXT_ADV_PROP_NONCONN_NONSCANNABLE_UNDIRECTED;
     ext_adv_params.interval_min = 0x0020;
     ext_adv_params.interval_max = 0x0020;
@@ -329,4 +354,32 @@ esp_err_t BLEMeshDriver::start_mesh() {
     
 
     return ESP_OK;
+}
+
+esp_err_t BLEMeshDriver::start_receiver() // for the reciver board
+{
+    if (received_packets != nullptr) {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    received_packets = xMessageBufferCreate(2048);
+    if (received_packets == nullptr) {
+        return ESP_ERR_NO_MEM;
+    }
+
+    return start_mesh();
+}
+
+size_t BLEMeshDriver::receive_packet(uint8_t* destination, size_t capacity)
+{
+    if (received_packets == nullptr) {
+        return 0;
+    }
+
+    return xMessageBufferReceive(
+        received_packets,
+        destination,
+        capacity,
+        portMAX_DELAY
+    );
 }
